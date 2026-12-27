@@ -204,6 +204,52 @@
     }
   }
 
+  // ---- persistent RAM: calculator settings (angle unit, display format, ...) live in the battery-backed RAM;
+  //      save it to localStorage and restore it on the next start so settings survive closing the app ----
+  const RAM_KEY = 'fx999cw.ram.v1';
+  function restoreRam(M) {
+    try {
+      const rlen = M._casioemu_core_persistent_ram_size();
+      if (rlen <= 0) return;
+      const s = localStorage.getItem(RAM_KEY);
+      if (!s) return;
+      const bin = atob(s);
+      if (bin.length !== rlen) return;
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const p = M._malloc(rlen);
+      M.HEAPU8.set(u8, p);
+      M._casioemu_core_load_persistent_ram(p, rlen);
+      M._free(p);
+    } catch (e) { console.warn('restoreRam', e); }
+  }
+  let ramTimer = null;
+  function saveRam() {
+    const M = Module;
+    if (!M || !ready) return;
+    try {
+      const rlen = M._casioemu_core_persistent_ram_size();
+      if (rlen <= 0) return;
+      const p = M._malloc(rlen);
+      const rc = M._casioemu_core_save_persistent_ram(p, rlen);
+      if (rc === 0) {
+        const u8 = M.HEAPU8.subarray(p, p + rlen);
+        let s = '';
+        for (let i = 0; i < rlen; i += 0x4000) s += String.fromCharCode.apply(null, u8.subarray(i, Math.min(i + 0x4000, rlen)));
+        localStorage.setItem(RAM_KEY, btoa(s));
+      }
+      M._free(p);
+    } catch (e) { console.warn('saveRam', e); }
+  }
+  function startRamAutosave() {
+    if (ramTimer) clearInterval(ramTimer);
+    ramTimer = setInterval(saveRam, 2000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveRam(); });
+    window.addEventListener('pagehide', saveRam);
+    window.addEventListener('beforeunload', saveRam);
+    window.addEventListener('blur', function () { setTimeout(saveRam, 50); });
+  }
+
   function boot() {
     const M = Module;
     const rom = b64ToBytes(ROM_B64);
@@ -218,11 +264,13 @@
     M.HEAPU8[np + name.length] = 0;
     M._casioemu_core_set_model_id(np);
     M._free(np);
+    restoreRam(M);
     const src = M._casioemu_core_start();
     if (src !== 0) { msg.textContent = '启动失败: ' + src; return; }
     window.__core = M;
     send = function (kiko, pressed) { window.__sent.push([kiko, pressed, Date.now()]); M._casioemu_core_button_event(kiko, pressed ? 1 : 0); };
     ready = true;
+    startRamAutosave();
     msg.textContent = '';
     function loop() {
       try { drawFrame(); } catch (e) { console.error(e); }
