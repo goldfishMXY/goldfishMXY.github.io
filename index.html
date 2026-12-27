@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>fx-999CN CW</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  #stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  #face { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  /* LCD: 192 x 64 crisp pixels at face (86,203) 384x128; status strip: 384 x 16 antialiased at face (86,187) 384x16. */
+  #lcd { position: absolute; left: 15.523%; top: 18.125%; width: 69.314%; height: 11.4286%;
+    image-rendering: pixelated; image-rendering: crisp-edges; background: #d5e5da; }
+  #status { position: absolute; left: 15.523%; top: 16.6964%; width: 69.314%; height: 1.4286%; }
+  #face, #lcd, #status { pointer-events: none; }
+  .key { position: absolute; border-radius: 50%; background: transparent; }
+  .key.square { border-radius: 12%; }
+  .key.down { background: rgba(255, 255, 255, 0.30); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45) inset; }
+  #msg { position: fixed; left: 0; right: 0; bottom: 4px; text-align: center; color: #7d8790;
+    font: 12px/1.2 system-ui, sans-serif; pointer-events: none; white-space: pre-line; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="face" src="assets/face.png" alt="" draggable="false">
+  <canvas id="status" width="384" height="16"></canvas>
+  <canvas id="lcd" width="192" height="64"></canvas>
+</div>
+<div id="msg">加载中…</div>
+<script src="assets/keys.js"></script>
+<script src="assets/rom.js"></script>
+<script src="assets/CasioEmuCore.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
