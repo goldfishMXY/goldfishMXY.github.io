@@ -58,7 +58,6 @@
 
   // ---- buttons ----
   const buttons = []; // {kiko, repeat, el}
-  const codeMap = new Map(); // keyboard code -> kiko
   KEYS.forEach(function (k) {
     const el = document.createElement('div');
     el.className = 'key' + (k.w >= 64 ? ' square' : '');
@@ -71,19 +70,39 @@
     buttons.push({ kiko: k.kiko, repeat: k.repeat, el: el });
   });
 
-  // keyboard shortcuts (desktop testing): label -> KeyboardEvent.code
-  const labelCodes = {
-    '[7]': 'Digit7', '[8]': 'Digit8', '[9]': 'Digit9', '[4]': 'Digit4', '[5]': 'Digit5', '[6]': 'Digit6',
-    '[1]': 'Digit1', '[2]': 'Digit2', '[3]': 'Digit3', '[0]': 'Digit0', '[.]': 'Period', '[+]': 'KeyP',
-    '[-]': 'KeyM', '[*]': 'KeyX', '[/]': 'Slash', '[(]': 'Digit9', '[)]': 'Digit0', '[EXE]': 'Enter',
-    '[AC]': 'Escape', '[DEL]': 'Backspace', '[Left]': 'ArrowLeft', '[Right]': 'ArrowRight',
-    '[Up]': 'ArrowUp', '[Down]': 'ArrowDown', '[x^2]': 'KeyQ', '[^]': 'KeyE', '[Square Root]': 'KeyR',
-    '[S<>D]': 'KeyS', '[d/c]': 'KeyC'
+  // keyboard shortcuts (desktop use): KeyboardEvent.code -> calculator kiko, keyed by the physical key
+  // (the skin labels in keys.js are unreliable: several keys share the placeholder label "[0]")
+  const keyMap = {
+    'Digit0': 100, 'Digit1': 0, 'Digit2': 16, 'Digit3': 32, 'Digit4': 1,
+    'Digit5': 17, 'Digit6': 33, 'Digit7': 2, 'Digit8': 18, 'Digit9': 34,
+    'Numpad0': 100, 'Numpad1': 0, 'Numpad2': 16, 'Numpad3': 32, 'Numpad4': 1,
+    'Numpad5': 17, 'Numpad6': 33, 'Numpad7': 2, 'Numpad8': 18, 'Numpad9': 34,
+    'Period': 99, 'NumpadDecimal': 99,
+    'Equal': 48, 'NumpadAdd': 48,          // + (the unshifted = key gives '+')
+    'Minus': 64, 'NumpadSubtract': 64,     // -
+    'Slash': 65, 'NumpadDivide': 65,       // /
+    'NumpadMultiply': 49,
+    'Enter': 96, 'NumpadEnter': 96,        // EXE
+    'Escape': 66,                          // AC
+    'Backspace': 50, 'Delete': 50,        // DEL
+    'ArrowUp': 55, 'ArrowDown': 53, 'ArrowLeft': 38, 'ArrowRight': 70,
+    'BracketLeft': 67, 'BracketRight': 83, // ( )
+    'KeyQ': 68,                            // x^2
+    'KeyR': 36,                            // sqrt
+    'KeyE': 52,                            // ^
+    'KeyC': 20,                            // d/c
+    'KeyS': 97,                            // S<>D
+    'KeyX': 4,                             // x
+    'KeyL': 84                             // log
   };
-  KEYS.forEach(function (k) {
-    const code = labelCodes[k.label];
-    if (code && !codeMap.has(code)) codeMap.set(code, k.kiko);
-  });
+  function kikoFromEvent(e) {
+    if (e.shiftKey) {
+      if (e.code === 'Digit8') return 49;  // *
+      if (e.code === 'Digit9') return 67;  // (
+      if (e.code === 'Digit0') return 83;  // )
+    }
+    return keyMap[e.code];
+  }
 
   let Module = null;
   window.__sent = [];
@@ -121,18 +140,22 @@
   // map keyboard codes to the matching button element so the visual feedback works
   const elByKiko = new Map();
   buttons.forEach(function (b) { attach(b.el, b.kiko, b.repeat); if (!elByKiko.has(b.kiko)) elByKiko.set(b.kiko, b); });
+  const keysDown = new Map(); // KeyboardEvent.code -> kiko sent on keydown (so keyup releases the same key)
   window.addEventListener('keydown', function (e) {
     if (e.repeat) return;
-    const kiko = codeMap.get(e.code);
+    const kiko = kikoFromEvent(e);
     if (kiko === undefined) return;
     e.preventDefault();
+    keysDown.set(e.code, kiko);
     const b = elByKiko.get(kiko);
     if (b) b.el.classList.add('down');
     buzz();
     if (ready) send(kiko, 1);
   });
   window.addEventListener('keyup', function (e) {
-    const kiko = codeMap.get(e.code);
+    let kiko = keysDown.get(e.code);
+    keysDown.delete(e.code);
+    if (kiko === undefined) kiko = kikoFromEvent(e);
     if (kiko === undefined) return;
     const b = elByKiko.get(kiko);
     if (b) b.el.classList.remove('down');
